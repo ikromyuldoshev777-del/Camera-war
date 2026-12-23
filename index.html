@@ -1,0 +1,120 @@
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>AR otishma</title><style>
+html,body{margin:0;height:100%;overflow:hidden;background:#161a14;color:#fff;font:600 16px system-ui,sans-serif;touch-action:none;user-select:none}
+video,canvas{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+#gun{position:fixed;right:0;bottom:0;width:min(68vw,135vh);pointer-events:none;transition:transform .08s}
+#gun img{width:100%;display:block}#gun.k{transform:translate(2%,3%) rotate(2deg)}
+#f{position:absolute;left:34.5%;top:15.2%;width:18%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(#fff,#ffb52e 30%,transparent 65%);opacity:0}
+#c{position:fixed;left:50%;top:50%;translate:-50% -50%;width:44px;aspect-ratio:1;background:linear-gradient(#fff 0 0) 50% 0/3px 14px,linear-gradient(#fff 0 0) 50% 100%/3px 14px,linear-gradient(#fff 0 0) 0 50%/14px 3px,linear-gradient(#fff 0 0) 100% 50%/14px 3px;background-repeat:no-repeat;filter:drop-shadow(0 0 1px #000)}
+button{position:fixed;border:2px solid #fff;color:#fff;background:#0007;border-radius:50%;font:inherit}
+#s{left:24px;bottom:24px;width:96px;height:96px;background:#c2361fcc}#r{left:136px;bottom:36px;width:70px;height:70px}
+#go{left:50%;top:50%;translate:-50% -50%;border-radius:12px;padding:18px 28px;background:#3d4a2e;white-space:nowrap}
+#e{position:fixed;top:64%;width:100%;text-align:center;padding:0 16px;box-sizing:border-box}
+#h{position:fixed;top:44px;left:16px;text-shadow:0 1px 3px #000;font-size:20px}
+#m{position:fixed;top:78px;right:12px;left:12px;display:flex;gap:6px;justify-content:flex-end;align-items:center;text-shadow:0 1px 3px #000}
+#m button{position:static;border-radius:8px;padding:8px 12px}#m input{width:70px;padding:8px;border-radius:8px;border:0;font:inherit}
+#mg{position:fixed;right:min(26vw,50vh);bottom:0;width:min(7vw,13vh);height:min(15vw,28vh);background:repeating-linear-gradient(#2b2b2e 0 12px,#17171a 12px 15px);border:2px solid #555;border-radius:6px 6px 40% 10px;opacity:0;pointer-events:none}
+#hp{position:fixed;top:12px;left:50%;translate:-50% 0;width:min(60vw,320px);height:24px;border:2px solid #fff;border-radius:6px;background:#000a;overflow:hidden}
+#hp i{display:block;height:100%;width:100%;transition:width .2s}#hp b{position:absolute;inset:0;text-align:center;line-height:24px;text-shadow:0 1px 3px #000}
+#rot{display:none;position:fixed;inset:0;z-index:9;background:#161a14;place-content:center;text-align:center;font-size:22px;padding:24px}
+@media (orientation:portrait){body.on #rot{display:grid}}
+</style><script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script></head><body>
+<video id="v" autoplay muted playsinline></video><canvas id="t"></canvas><div id="c"></div>
+<div id="gun"><img src="gun.webp" alt=""><div id="f"></div></div>
+<div id="rot">↻ Telefonni yonbosh buring</div><div id="h"></div><div id="mg"></div><div id="hp"><i></i><b></b></div>
+<button id="s">Otish</button><button id="r">O'qlash</button><button id="go">Kamerani yoqish</button><div id="e"></div>
+<div id="m"><span id="st"></span><button id="host">Xona ochish</button><input id="code" inputmode="numeric" maxlength="4" placeholder="Kod"><button id="join">Ulanish</button></div>
+<script>
+const $=i=>document.getElementById(i),cv=$('t'),x=cv.getContext('2d');
+let n=30,sc=0,on=0,busy=0,T=[],ac,P,C,hp=100,enemy='',iv;
+const say=t=>$('st').textContent=t;
+const sm=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+function hud(){
+  const u=$('hp');
+  u.firstChild.style.width=hp+'%';
+  u.firstChild.style.background=hp>50?'#3fa34d':hp>20?'#d99a1b':'#c2361f';
+  u.lastChild.textContent='❤ '+hp+'%';
+  $('h').textContent='Ochko: '+sc+'  O‘q: '+(busy?'almashtirilmoqda...':n+'/30');
+}
+function sees(col){
+  const v=$('v');if(!v.videoWidth)return 0;
+  const z=v.videoWidth*.03;sm.canvas.width=8;sm.canvas.height=100;
+  sm.drawImage(v,(v.videoWidth-z)/2,0,z,v.videoHeight,0,0,8,100);
+  const d=sm.getImageData(0,0,8,100).data,row=[];
+  for(let y=0;y<100;y++){
+    let k=0;
+    for(let i=y*32;i<y*32+32;i+=4){
+      const r=d[i],g=d[i+1],b=d[i+2];
+      if(col=='red'?r>110&&r>g*1.8&&r>b*1.6:b>100&&b>r*1.7&&b>g*1.15)k++;
+    }
+    row[y]=k>3;
+  }
+  const c=[50,49,51,48,52].find(y=>row[y]);if(c===undefined)return 0;
+  const edge=st=>{let last=c,gap=0;for(let y=c+st;y>=0&&y<100&&gap<7;y+=st){if(row[y]){last=y;gap=0}else gap++}return last};
+  const top=edge(-1),h=edge(1)-top+1,f=(c-top)/h;
+  return h<12?30:f<.2?35:f<.6?30:25;
+}
+function link(c,col){
+  C=c;enemy=col;
+  c.on('open',()=>{hp=100;sc=0;T=[];say('Ulandi! Siz '+(col=='blue'?'QIZIL':'KO‘K')+' kiying');$('host').hidden=$('join').hidden=$('code').hidden=true;hud()});
+  c.on('data',m=>{
+    if(typeof m=='number'){hp=Math.max(0,hp-m);navigator.vibrate&&navigator.vibrate(200);if(hp<=0){c.send('dead');say('Yutqazdingiz');hp=100}}
+    if(m=='dead'){sc++;say('Raqibni yiqitdingiz!')}
+    hud();
+  });
+  c.on('close',()=>{C=null;say('Aloqa uzildi, sahifani yangilang')});
+}
+function peer(id){if(P)P.destroy();P=new Peer(id);P.on('error',e=>say('Ulanmadi: '+e.type));return P}
+function size(){cv.width=innerWidth;cv.height=innerHeight}size();onresize=size;
+function spawn(){return{x:.1+Math.random()*.8,y:.15+Math.random()*.4,d:(Math.random()<.5?-1:1)*(.001+Math.random()*.002)}}
+function loop(){
+  x.clearRect(0,0,cv.width,cv.height);
+  if(on)for(const t of T){
+    t.x+=t.d;if(t.x<.08||t.x>.92)t.d*=-1;
+    [30,20,10].forEach((r,i)=>{x.beginPath();x.arc(t.x*cv.width,t.y*cv.height,r,0,7);x.fillStyle=i==1?'#fff':'#d62d1f';x.fill()});
+  }
+  requestAnimationFrame(loop);
+}
+function bang(){
+  const b=ac.createBuffer(1,ac.sampleRate*.15,ac.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,4);
+  const s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start();
+}
+function click(){
+  if(!ac)return;
+  const q=ac.createOscillator(),g=ac.createGain();q.type='square';q.frequency.value=180;g.gain.value=.15;
+  q.connect(g).connect(ac.destination);q.start();q.stop(ac.currentTime+.05);
+}
+const stop=()=>clearInterval(iv);
+function reload(){
+  if(busy||n==30)return;busy=1;hud();stop();
+  const o={duration:3000,easing:'ease-in-out'},down='translate(4%,28%) rotate(18deg)';
+  $('gun').animate([{transform:'none'},{transform:down,offset:.15},{transform:down,offset:.7},{transform:'translate(0,-3%) rotate(-4deg)',offset:.85},{transform:'none'}],o);
+  $('mg').animate([{opacity:1,transform:'translate(0,0)'},{opacity:1,transform:'translate(-40%,130%) rotate(-30deg)',offset:.35},{opacity:0,transform:'translate(-40%,130%)',offset:.4},{opacity:1,transform:'translate(-120%,120%) rotate(25deg)',offset:.45},{opacity:1,transform:'translate(0,0)',offset:.7},{opacity:0,transform:'translate(0,0)'}],o);
+  [600,2100,2650].forEach(t=>setTimeout(click,t));
+  setTimeout(()=>{n=30;busy=0;hud()},3000);
+}
+function shoot(){
+  if(!on||busy)return;if(!n)return reload();
+  n--;bang();navigator.vibrate&&navigator.vibrate(30);
+  $('gun').classList.add('k');$('f').style.opacity=1;
+  setTimeout(()=>{$('gun').classList.remove('k');$('f').style.opacity=0},70);
+  const i=T.findIndex(t=>Math.hypot(t.x*cv.width-cv.width/2,t.y*cv.height-cv.height/2)<36);
+  if(i>=0){sc++;T[i]=spawn()}
+  if(C&&C.open){const dm=sees(enemy);if(dm){C.send(dm);say((dm==35?'Boshga':dm==30?'Tanaga':'Oyoqqa')+' tegdi: -'+dm+'%')}}
+  hud();
+}
+$('s').onpointerdown=e=>{e.preventDefault();stop();shoot();iv=setInterval(shoot,130)};
+['pointerup','pointercancel','pointerleave'].forEach(k=>$('s').addEventListener(k,stop));
+$('r').onclick=reload;
+$('go').onclick=async()=>{
+  try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}
+  ac=ac||new AudioContext();
+  try{
+    $('v').srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+    on=1;document.body.classList.add('on');T=C?[]:[spawn(),spawn(),spawn()];$('go').hidden=true;$('e').textContent='';hud();
+  }catch(e){$('e').textContent='Kamera ochilmadi. Sahifani https orqali oching va kameraga ruxsat bering.'}
+};
+$('host').onclick=()=>{const k=String(1000+Math.random()*9000|0);say('Kod: '+k);peer('ikrom-ar-'+k).on('connection',c=>{if(!C)link(c,'blue')})};
+$('join').onclick=()=>{const k=$('code').value.trim();if(!k)return;say('Ulanmoqda...');const q=peer();q.on('open',()=>link(q.connect('ikrom-ar-'+k),'red'))};
+hud();loop();
+</script></body></html>
